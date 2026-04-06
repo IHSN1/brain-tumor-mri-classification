@@ -136,13 +136,19 @@ Le modèle a été entraîné sur un dataset d'images IRM cérébrales comprenan
 
 Projet réalisé à l'**ENSA Berrechid** dans le cadre du cycle ingénieur en Génie Informatique, pour approfondir les connaissances en intelligence artificielle et machine learning appliqués au domaine médical.
 
-## 👨‍💻 Auteur
+## 👨‍💻 Auteurs
 
 **Aya Laaouine**  
 Étudiante Ingénieur en Informatique - ENSA Berrechid  
 - GitHub: [@Aya-Lae](https://github.com/Aya-Lae)
 - LinkedIn: [Aya Laaouine](https://linkedin.com/in/aya-laaouine830222360)
 - Email: ayalaaouine2@gmail.com
+
+**Ihssane Moulabbi**  
+Étudiante Ingénieur en Informatique - ENSA Berrechid  
+- GitHub: (https://github.com/ihssanemlb)
+- LinkedIn: (www.linkedin.com/in/ihssane-moulabbi)
+- Email: moulabbi321@gmail.com
 
 ## 📄 License
 
