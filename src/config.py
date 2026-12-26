@@ -6,12 +6,18 @@ BATCH_SIZE = 32
 EPOCHS = 30
 MAX_IMAGES_PER_CLASS = 1000
 
+# Deux images sont des copies si leurs empreintes ont au plus 8 bits différents
+MAX_DIFFERENCES = 8
+
 # L'ordre des classes correspond aux sorties du modèle
 CLASSES = ['glioma', 'meningioma', 'notumor', 'pituitary']
 
 # Chemins construits depuis la racine du projet
 ROOT_DIR = Path(__file__).resolve().parent.parent
-TRAIN_DIR = ROOT_DIR / 'data' / 'Training'
+DATA_DIR = ROOT_DIR / 'data'
+TRAIN_DIR = DATA_DIR / 'Training'
+TEST_DIR = DATA_DIR / 'Testing'
+SPLIT_PATH = DATA_DIR / 'split.csv'
 MODELS_DIR = ROOT_DIR / 'models'
 RESULTS_DIR = ROOT_DIR / 'results'
 

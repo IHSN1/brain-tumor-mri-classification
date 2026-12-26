@@ -1,0 +1,6 @@
+label,train,val,test,excluded,total
+glioma,1123,198,299,1,1621
+meningioma,1043,184,292,126,1645
+notumor,500,89,276,1135,2000
+pituitary,1223,216,300,18,1757
+total,3889,687,1167,1280,7023
