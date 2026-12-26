@@ -1,9 +1,5 @@
-# Environnement virtuel
 venv/
-
-# PyCharm
-.idea/
-
-# Python
 __pycache__/
 *.pyc
+.idea/
+.pytest_cache/
