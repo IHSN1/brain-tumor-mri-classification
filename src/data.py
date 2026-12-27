@@ -1,10 +1,12 @@
+import csv
 import os
 
 import cv2
 import numpy as np
 from sklearn.model_selection import train_test_split
 
-from src.config import CLASSES, IMG_SIZE, MAX_IMAGES_PER_CLASS
+from src.config import (CLASSES, IMG_SIZE, MAX_IMAGES_PER_CLASS, ROOT_DIR,
+                        SPLIT_PATH)
 
 
 def prepare_image(img):
@@ -47,6 +49,28 @@ def load_data(data_dir):
         print(f"{class_name} : {loaded} images chargées")
 
     return np.array(images), np.array(labels)
+
+
+def load_split(split):
+    """Charge les images, labels et chemins d'un groupe : train, val ou test."""
+    if split not in ('train', 'val', 'test'):
+        raise ValueError(f"Groupe inconnu : {split}")
+
+    images = []
+    labels = []
+    paths = []
+    with open(SPLIT_PATH, newline='', encoding='utf-8') as file:
+        for row in csv.DictReader(file):
+            if row['split'] != split:
+                continue
+            img = load_image(ROOT_DIR / row['path'])
+            if img is None:
+                raise ValueError(f"Image illisible : {row['path']}")
+            images.append(img)
+            labels.append(CLASSES.index(row['label']))
+            paths.append(row['path'])
+
+    return np.array(images), np.array(labels), paths
 
 
 def split_data(X, y):

@@ -11,6 +11,8 @@ MAX_DIFFERENCES = 8
 
 # L'ordre des classes correspond aux sorties du modèle
 CLASSES = ['glioma', 'meningioma', 'notumor', 'pituitary']
+# Noms affichés sur les graphiques, dans le même ordre
+CLASS_NAMES = ['Gliome', 'Méningiome', 'Pas de tumeur', 'Tumeur hypophysaire']
 
 # Chemins construits depuis la racine du projet
 ROOT_DIR = Path(__file__).resolve().parent.parent
