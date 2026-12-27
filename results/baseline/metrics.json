@@ -1,36 +1,36 @@
 {
-  "num_images": 1167,
-  "accuracy": 0.8389031705227078,
-  "f1_macro": 0.8412072042659359,
-  "loss": 0.5548891854852376,
+  "num_images": 972,
+  "accuracy": 0.8137860082304527,
+  "f1_macro": 0.8212435728184848,
+  "loss": 0.6246801262703242,
   "per_class": {
     "glioma": {
-      "precision": 0.9846938775510204,
-      "recall": 0.6454849498327759,
-      "f1": 0.7797979797979798,
-      "num_images": 299
+      "precision": 0.9835164835164835,
+      "recall": 0.6347517730496454,
+      "f1": 0.771551724137931,
+      "num_images": 282
     },
     "meningioma": {
-      "precision": 0.6424870466321243,
-      "recall": 0.8493150684931506,
-      "f1": 0.7315634218289085,
-      "num_images": 292
+      "precision": 0.6506666666666666,
+      "recall": 0.8472222222222222,
+      "f1": 0.7360482654600302,
+      "num_images": 288
     },
     "notumor": {
-      "precision": 0.8918918918918919,
-      "recall": 0.9565217391304348,
-      "f1": 0.9230769230769231,
-      "num_images": 276
+      "precision": 0.7880794701986755,
+      "recall": 0.9224806201550387,
+      "f1": 0.85,
+      "num_images": 129
     },
     "pituitary": {
-      "precision": 0.9480968858131488,
-      "recall": 0.9133333333333333,
-      "f1": 0.9303904923599321,
-      "num_images": 300
+      "precision": 0.9431818181818182,
+      "recall": 0.9120879120879121,
+      "f1": 0.9273743016759777,
+      "num_images": 273
     }
   },
   "tumors_predicted_notumor": 32,
-  "notumor_predicted_tumor": 12,
-  "errors": 188,
-  "confident_errors": 90
+  "notumor_predicted_tumor": 10,
+  "errors": 181,
+  "confident_errors": 86
 }

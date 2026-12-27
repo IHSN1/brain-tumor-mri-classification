@@ -6,8 +6,9 @@ BATCH_SIZE = 32
 EPOCHS = 30
 MAX_IMAGES_PER_CLASS = 1000
 
-# Deux images sont des copies si leurs empreintes ont au plus 8 bits différents
-MAX_DIFFERENCES = 8
+# Deux images sont des copies si leurs empreintes ont au plus 16 bits différents.
+# Seuil prudent : il retire les copies, et aussi quelques coupes voisines très proches.
+MAX_DIFFERENCES = 16
 
 # L'ordre des classes correspond aux sorties du modèle
 CLASSES = ['glioma', 'meningioma', 'notumor', 'pituitary']

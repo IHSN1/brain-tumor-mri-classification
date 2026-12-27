@@ -14,6 +14,9 @@ from src.config import (CLASSES, MAX_DIFFERENCES, RESULTS_DIR,
 SPLITS = ['train', 'val', 'test', 'excluded']
 BLOCK_SIZE = 500
 
+# Position des 4 sens dans les empreintes de chaque image
+NORMAL, MIRROR, UPSIDE_DOWN, ROTATED = 0, 1, 2, 3
+
 
 def list_images():
     """Liste les chemins relatifs des images, dans l'ordre alphabétique."""
@@ -26,35 +29,46 @@ def list_images():
     return sorted(paths)
 
 
-def compute_hash(path):
+def compute_hash(img):
     """Calcule l'empreinte dHash : 256 bits rangés dans 4 entiers de 64 bits."""
-    img = cv2.imread(str(ROOT_DIR / path), cv2.IMREAD_GRAYSCALE)
-    if img is None:
-        sys.exit(f"Erreur : image illisible : {path}")
     img = cv2.resize(img, (17, 16), interpolation=cv2.INTER_AREA)
     # Vrai si le pixel est plus clair que son voisin de gauche
     bits = img[:, 1:] > img[:, :-1]
     return np.packbits(bits).view(np.uint64)
 
 
+def compute_hashes(path):
+    """Calcule les empreintes d'une image dans les 4 sens."""
+    img = cv2.imread(str(ROOT_DIR / path), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        sys.exit(f"Erreur : image illisible : {path}")
+    # Même ordre que NORMAL, MIRROR, UPSIDE_DOWN, ROTATED
+    versions = [img, cv2.flip(img, 1), cv2.flip(img, 0), cv2.flip(img, -1)]
+    return [compute_hash(version) for version in versions]
+
+
 def find_copies(hashes_a, hashes_b):
-    """Renvoie les paires (i, j) dont les empreintes sont assez proches."""
-    pairs = []
+    """Compare l'empreinte normale de A avec les 4 empreintes de B.
+
+    Renvoie les copies sous la forme (i, j, sens).
+    """
+    copies = []
     # Calcul par blocs pour limiter la mémoire utilisée
     for start in range(0, len(hashes_a), BLOCK_SIZE):
-        block = hashes_a[start:start + BLOCK_SIZE]
-        # XOR met à 1 les bits différents, puis on les compte
-        xor = block[:, None, :] ^ hashes_b[None, :, :]
-        distances = np.bitwise_count(xor).sum(axis=2)
-        for i, j in np.argwhere(distances <= MAX_DIFFERENCES):
-            pairs.append((start + int(i), int(j)))
-    return pairs
+        block = hashes_a[start:start + BLOCK_SIZE, NORMAL]
+        for direction in [NORMAL, MIRROR, UPSIDE_DOWN, ROTATED]:
+            # XOR met à 1 les bits différents, puis on les compte
+            xor = block[:, None, :] ^ hashes_b[None, :, direction]
+            distances = np.bitwise_count(xor).sum(axis=2)
+            for i, j in np.argwhere(distances <= MAX_DIFFERENCES):
+                copies.append((start + int(i), int(j), direction))
+    return copies
 
 
-def make_groups(num_images, pairs):
+def make_groups(num_images, copies):
     """Donne un numéro de groupe à chaque image (A = B et B = C : même groupe)."""
     neighbors = [[] for _ in range(num_images)]
-    for i, j in pairs:
+    for i, j, direction in copies:
         neighbors[i].append(j)
         neighbors[j].append(i)
 
@@ -83,21 +97,23 @@ def get_members(groups):
     return members
 
 
-def check_classes(paths, labels, members):
-    """Arrête le programme si un groupe contient plusieurs classes."""
-    mixed = [m for m in members if len({labels[i] for i in m}) > 1]
-    if mixed:
-        print(f"Erreur : {len(mixed)} groupe(s) mélangent plusieurs classes :")
-        for m in mixed:
-            print("\n".join(f"  {paths[i]}" for i in m) + "\n")
-        sys.exit("Arrêt : aucun fichier n'a été créé.")
+def find_conflicts(labels, members):
+    """Renvoie les images des groupes qui mélangent plusieurs classes."""
+    conflicts = []
+    for m in members:
+        if len({labels[i] for i in m}) > 1:
+            conflicts.extend(m)
+    return conflicts
 
 
-def make_splits(paths, labels, members):
+def make_splits(paths, labels, members, conflicts):
     """Garde une image par groupe et répartit les images gardées."""
     splits = ['excluded'] * len(paths)
     train_images = []
     for m in members:
+        # Classe incertaine : tout le groupe reste exclu
+        if m[0] in conflicts:
+            continue
         test_images = [i for i in m if paths[i].startswith('data/Testing/')]
         if test_images:
             splits[test_images[0]] = 'test'
@@ -116,11 +132,12 @@ def make_splits(paths, labels, members):
 
 
 def check_splits(hashes, splits):
-    """Vérifie qu'il n'y a aucune copie entre train, val et test."""
+    """Vérifie dans les 4 sens qu'il n'y a aucune copie entre train, val et test."""
     splits = np.array(splits)
     ok = True
     for a, b in [('test', 'train'), ('test', 'val'), ('val', 'train')]:
-        count = len(find_copies(hashes[splits == a], hashes[splits == b]))
+        hashes_a, hashes_b = hashes[splits == a], hashes[splits == b]
+        count = len(find_copies(hashes_a, hashes_b)) + len(find_copies(hashes_b, hashes_a))
         print(f"Copies entre {a} et {b} : {count}")
         if count > 0:
             ok = False
@@ -147,32 +164,46 @@ def count_images(labels, splits):
     return rows
 
 
-def plot_examples(paths, groups, pairs, num_examples=6):
-    """Affiche des paires de copies dont les pixels ne sont pas identiques."""
-    pairs = pairs.copy()
-    random.Random(42).shuffle(pairs)
+def choose_examples(paths, labels, groups, copies, conflicts, direction, num_examples=3):
+    """Choisit des paires de copies de tumeurs, une seule par groupe."""
+    same_direction = {(i, j) for i, j, d in copies if d == NORMAL}
+    candidates = [(i, j) for i, j, d in copies if d == direction]
+    random.Random(42).shuffle(candidates)
 
-    fig, axes = plt.subplots(2, num_examples, figsize=(18, 7))
+    examples = []
     used_groups = []
-    for i, j in pairs:
-        if len(used_groups) == num_examples:
+    for i, j in candidates:
+        if len(examples) == num_examples:
             break
-        img_a = cv2.imread(str(ROOT_DIR / paths[i]))
-        img_b = cv2.imread(str(ROOT_DIR / paths[j]))
-        # Une seule paire par groupe, sans les fichiers identiques
-        if groups[i] in used_groups or np.array_equal(img_a, img_b):
+        if labels[i] == 'notumor' or i in conflicts or groups[i] in used_groups:
             continue
-        column = len(used_groups)
-        for row, (img, path) in enumerate([(img_a, paths[i]), (img_b, paths[j])]):
-            axes[row, column].imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-            # Affiche le chemin sur deux lignes, sans "data/"
-            title = path.replace('data/', '')
-            axes[row, column].set_title(title.replace('/Te', '/\nTe').replace('/Tr', '/\nTr'),
-                                        fontsize=9)
+        # Une image presque symétrique n'est pas un bon exemple de miroir
+        if direction != NORMAL and (i, j) in same_direction:
+            continue
+        # Ignore les fichiers exactement identiques
+        if np.array_equal(cv2.imread(str(ROOT_DIR / paths[i])),
+                          cv2.imread(str(ROOT_DIR / paths[j]))):
+            continue
+        examples.append((i, j))
         used_groups.append(groups[i])
+    return examples
 
-    for ax in axes.flat:
-        ax.axis('off')
+
+def plot_examples(paths, same_examples, mirror_examples):
+    """Affiche les paires de copies, l'une au-dessus de l'autre."""
+    examples = [("Même sens", pair) for pair in same_examples]
+    examples += [("Miroir", pair) for pair in mirror_examples]
+
+    fig, axes = plt.subplots(2, len(examples), figsize=(18, 9))
+    for column, (name, pair) in enumerate(examples):
+        for row, i in enumerate(pair):
+            img = cv2.imread(str(ROOT_DIR / paths[i]))
+            # Affiche le type de copie, le dossier et le nom du fichier
+            data, folder, label, filename = paths[i].split('/')
+            axes[row, column].imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+            axes[row, column].set_title(f"{name}\n{folder}/{label}\n{filename}", fontsize=9)
+            axes[row, column].axis('off')
+
     plt.tight_layout()
     plt.savefig(RESULTS_DIR / 'duplicate_examples.png', dpi=150)
     plt.close()
@@ -184,14 +215,19 @@ def main():
     labels = [path.split('/')[2] for path in paths]
     print(f"Images trouvées : {len(paths)}")
 
-    hashes = np.array([compute_hash(path) for path in paths])
-    # Garde chaque paire une seule fois
-    pairs = [(i, j) for i, j in find_copies(hashes, hashes) if i < j]
-    groups = make_groups(len(paths), pairs)
+    hashes = np.array([compute_hashes(path) for path in paths])
+    # Garde chaque paire une seule fois, avec le plus petit indice en premier
+    copies = sorted({(min(i, j), max(i, j), direction)
+                     for i, j, direction in find_copies(hashes, hashes) if i != j})
+    groups = make_groups(len(paths), copies)
     members = get_members(groups)
-    check_classes(paths, labels, members)
 
-    splits = make_splits(paths, labels, members)
+    conflicts = find_conflicts(labels, members)
+    print(f"Images exclues car leur classe est incertaine : {len(conflicts)}")
+    for i in conflicts:
+        print(f"  groupe {groups[i]} : {paths[i]}")
+
+    splits = make_splits(paths, labels, members, conflicts)
     if not check_splits(hashes, splits):
         sys.exit("Erreur : des copies existent entre les splits.")
     print("Vérification réussie : aucune copie entre train, val et test.")
@@ -199,13 +235,19 @@ def main():
     RESULTS_DIR.mkdir(exist_ok=True)
     save_csv(SPLIT_PATH, ['path', 'label', 'split', 'group'],
              zip(paths, labels, splits, groups))
+    save_csv(RESULTS_DIR / 'conflicting_labels.csv', ['path', 'label', 'group'],
+             [(paths[i], labels[i], groups[i]) for i in conflicts])
     table = count_images(labels, splits)
     header = ['label'] + SPLITS + ['total']
     save_csv(RESULTS_DIR / 'data_cleaning.csv', header, table)
-    plot_examples(paths, groups, pairs)
+
+    same_examples = choose_examples(paths, labels, groups, copies, conflicts, NORMAL)
+    mirror_examples = choose_examples(paths, labels, groups, copies, conflicts, MIRROR)
+    plot_examples(paths, same_examples, mirror_examples)
 
     print(f"Groupes avec copies : {sum(len(m) > 1 for m in members)}")
-    print(f"Copies exclues : {splits.count('excluded')}\n")
+    print(f"Copies exclues : {splits.count('excluded') - len(conflicts)}")
+    print(f"Total des images exclues : {splits.count('excluded')}\n")
     for row in [header] + table:
         print("".join(f"{str(value):>12}" for value in row))
 

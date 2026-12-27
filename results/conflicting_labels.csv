@@ -1,0 +1,9 @@
+path,label,group
+data/Testing/meningioma/Te-me_0156.jpg,meningioma,422
+data/Testing/pituitary/Te-piTr_0002.jpg,pituitary,422
+data/Training/meningioma/Tr-me_0831.jpg,meningioma,2633
+data/Training/pituitary/Tr-pi_0520.jpg,pituitary,2633
+data/Training/meningioma/Tr-me_0942.jpg,meningioma,2640
+data/Training/pituitary/Tr-pi_0515.jpg,pituitary,2640
+data/Training/meningioma/Tr-me_1311.jpg,meningioma,2664
+data/Training/pituitary/Tr-pi_0043.jpg,pituitary,2664
